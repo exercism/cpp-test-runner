@@ -86,15 +86,18 @@ parse_results
 # If the tests crashed or exited early, the parser reports an error and shows
 # the compilation errors file as the message. While Catch2 writes the XML, it
 # holds back the tests' own output. So this runs the tests again with the
-# console reporter, which adds their error output and the shell's note of any
-# crash to that file, as the test run in the build did before. If the tests
-# called exit, the shell adds no note, so this adds one with the exit status.
+# console reporter, which adds their error output to that file, as the test
+# run in the build did before. Then it adds a note of how the tests ended.
+# The subshell keeps the shell's own crash note out of the file, because
+# busybox sh would write it there and bash would not.
 if [ -f "./${slug}" ]; then
     case "$(cat "${results_file}")" in
         *'"status": "error"'*)
-            "./${slug}" > /dev/null 2>> "${compilation_errors_file_name}"
+            (exec "./${slug}" > /dev/null 2>> "${compilation_errors_file_name}")
             exit_status=$?
-            if [ "${exit_status}" -lt 128 ]; then
+            if [ "${exit_status}" -ge 128 ]; then
+                echo "The tests crashed with signal SIG$(kill -l "${exit_status}")." >> "${compilation_errors_file_name}"
+            else
                 echo "The tests exited early with status ${exit_status}." >> "${compilation_errors_file_name}"
             fi
             parse_results

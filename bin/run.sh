@@ -45,14 +45,10 @@ sed -i -e 's/#include <catch2\/catch.hpp>/#include <catch2\/catch_all.hpp>/g' "$
 
 cmake_options="-DEXERCISM_TEST_SUITE=1 -DEXERCISM_RUN_ALL_TESTS=1"
 
-# The Docker image has Ninja and mold. The browser runner has neither, so it
-# builds with make and links with the default linker as before.
-# Ninja compiles the solution and the test file in parallel, where make
-# compiles them one after the other.
+# Use ninja and mold for performance when available (not present in browser runner).
 if command -v ninja > /dev/null; then
     cmake_options="${cmake_options} -G Ninja"
 fi
-# mold links the test executable faster than GNU ld, because it uses all cores.
 if command -v mold > /dev/null; then
     cmake_options="${cmake_options} -DCMAKE_LINKER_TYPE=MOLD"
 fi

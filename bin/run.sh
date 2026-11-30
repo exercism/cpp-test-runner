@@ -57,49 +57,18 @@ cmake ${cmake_options} .
 
 # Build only the test executable. The default target also runs the tests, so
 # building it ran every test twice: once in the build and once below to write
-# the XML.
+# the XML. The browser runner's cmake has no --build, so this calls the build
+# tool directly. Ninja prints the compiler's messages on stdout, so both
+# outputs go to the file.
 if [ -f build.ninja ]; then
-    # Ninja prints the compiler's output on stdout. Before each failed step it
-    # prints a "FAILED:" line and the step's command line, and at the end it
-    # prints "ninja: build stopped". The sed script removes those lines and
-    # stops at a second failed step, because make stopped at the first one.
-    ninja --quiet "${slug}" 2>&1 | sed -n \
-        -e '/^FAILED: /{x;/^seen$/q;s/.*/seen/;x;n;d;}' \
-        -e '/^ninja: build stopped: /d' \
-        -e p > "${compilation_errors_file_name}"
+    ninja "${slug}"
 else
-    make "${slug}" 2> "${compilation_errors_file_name}"
-fi
-
-parse_results() {
-    /opt/test-runner/bin/exercism_parser "${build_dir}/${test_output_file_name}" "${results_file}" "${build_dir}/${compilation_errors_file_name}" "${test_file_path}"
-}
+    make -j"$(nproc)" "${slug}"
+fi > "${compilation_errors_file_name}" 2>&1
 
 # In case of compilation errors the executable will not be created
 [ -f "./${slug}" ] && chmod +x "./${slug}" && "./${slug}" -r xml -o "${test_output_file_name}"
-parse_results
-
-# If the tests crashed or exited early, the parser reports an error and shows
-# the compilation errors file as the message. While Catch2 writes the XML, it
-# holds back the tests' own output. So this runs the tests again with the
-# console reporter, which adds their error output to that file, as the test
-# run in the build did before. Then it adds a note of how the tests ended.
-# The subshell keeps the shell's own crash note out of the file, because
-# busybox sh would write it there and bash would not.
-if [ -f "./${slug}" ]; then
-    case "$(cat "${results_file}")" in
-        *'"status": "error"'*)
-            (exec "./${slug}" > /dev/null 2>> "${compilation_errors_file_name}")
-            exit_status=$?
-            if [ "${exit_status}" -ge 128 ]; then
-                echo "The tests crashed with signal SIG$(kill -l "${exit_status}")." >> "${compilation_errors_file_name}"
-            else
-                echo "The tests exited early with status ${exit_status}." >> "${compilation_errors_file_name}"
-            fi
-            parse_results
-            ;;
-    esac
-fi
+/opt/test-runner/bin/exercism_parser "${build_dir}/${test_output_file_name}" "${results_file}" "${build_dir}/${compilation_errors_file_name}" "${test_file_path}"
 
 cd -
 

@@ -3,6 +3,7 @@
 #include <boost/json/serialize.hpp>
 
 #include <exception>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 
@@ -27,14 +28,37 @@ std::string restrict_msg_length(std::string uncut_msg) {
 
 void Output_message::load_from_catch2_xml(const std::string &xml_test_output_file, const std::string &compilation_error_file)
 {
+    // The test executable writes the XML file. If there is no file, the
+    // executable wasn't built, so the compiler's output is the message.
+    std::ifstream xml_file(xml_test_output_file);
+    if (!xml_file)
+    {
+        status = "error";
+        message = restrict_msg_length(read_file(compilation_error_file));
+        return;
+    }
+
     // Create an empty property tree object
     pt::ptree tree;
 
-    // Parse the XML into the property tree.
+    // Catch2 finishes the XML file even when a test crashes, because it catches
+    // the signal. If the file stops part way, the tests ended without Catch2,
+    // for example because the code called exit(), or because it crashed in the
+    // browser runner, where Catch2 can't catch signals.
     try
     {
-        pt::read_xml(xml_test_output_file, tree);
+        pt::read_xml(xml_file, tree);
+    }
+    catch (const pt::xml_parser_error &)
+    {
+        status = "error";
+        message = "The tests stopped before they finished, so there are no test results. "
+                  "This can happen if the code calls exit() or crashes.";
+        return;
+    }
 
+    try
+    {
         // Check if all test have succeded
         int failures = tree.get<int>("Catch2TestRun.OverallResultsCases.<xmlattr>.failures");
         if (failures == 0)
@@ -109,10 +133,9 @@ void Output_message::load_from_catch2_xml(const std::string &xml_test_output_fil
     }
     catch (std::exception &e)
     {
-        // Checks if xml output file exists, in case it doesn't
-        // compilation must have failed and tests can't be run.
+        // The XML has a shape this parser doesn't know.
         status = "error";
-        message = restrict_msg_length(read_file(compilation_error_file));
+        message = std::string{"The test runner could not read the test results: "} + e.what();
     }
 }
 
@@ -169,10 +192,30 @@ void Output_message::save_as_exercism_json(const std::string &filename)
     }
 }
 
+// The "file:line" of a Catch2 XML element, followed by a newline.
+static std::string location(const pt::ptree &element)
+{
+    return element.get<std::string>("<xmlattr>.filename") + ":" + element.get<std::string>("<xmlattr>.line") + "\n";
+}
+
 std::string Output_message::build_test_message(const pt::ptree &tree)
 {
     // V2 template:
     // \nFAILED:\n  REQUIRE( leap::is_leap_year(2000) )\nwith expansion:\n  false\nat /tmp/example-partial-fail/example_partial_fail_test.cpp:31\n
+    // A crash (such as a segmentation fault) ends the test, so report it first.
+    if (const auto fatal = tree.get_child_optional("FatalErrorCondition"))
+    {
+        return "\nFAILED:\n  due to a fatal error condition:\n  " + trim_copy(fatal->data()) +
+               "\nat " + location(*fatal);
+    }
+    // An exception thrown outside an assertion.
+    if (!tree.get_child_optional("Expression"))
+    {
+        const auto &exception = tree.get_child("Exception");
+        return "\nFAILED:\n  due to unexpected exception with message:\n  " + trim_copy(exception.data()) +
+               "\nat " + location(exception);
+    }
+
     std::string testing_type{tree.get<std::string>("Expression.<xmlattr>.type")};
     std::string original{trim_copy(tree.get<std::string>("Expression.Original"))};
     std::string expanded{trim_copy(tree.get<std::string>("Expression.Expanded"))};

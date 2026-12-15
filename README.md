@@ -58,7 +58,7 @@ So it is built inside the kernel, by the sysroot's clang, and copied back out:
 The first needs node, `playwright` (see `.github/clientside/run-in-kernel.mjs`) and binaryen's `wasm-opt`.
 The second needs GNU tar, because the archive has to be byte-identical between runs: the published path is derived from its hash.
 
-Publishing happens in `.github/workflows/publish-clientside.yml`, which runs after a successful Deploy so that the Docker image and the browser tarball always come from the same commit.
+Publishing happens in `.github/workflows/publish-clientside.yml`. While the browser runner is switched off, it runs only when started by hand, and CI doesn't run the suite in the browser.
 It builds the parser, runs the test suite in the kernel against the tarball, and only then publishes that tarball.
 
 [tooling]: https://github.com/exercism/clientside-tooling

@@ -15,13 +15,7 @@
 name: Publish client-side runner
 
 on:
-  # Chained off Deploy rather than run on push, so the Docker image and the
-  # browser tarball always ship from the same commit. They are the same
-  # bin/run.sh, and a student running tests in the browser should be running
-  # exactly what the server would have run.
-  workflow_run:
-    workflows: [Deploy]
-    types: [completed]
+  # Started by hand while the browser runner is switched off.
   workflow_dispatch:
 
 permissions:

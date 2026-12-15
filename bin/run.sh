@@ -43,8 +43,28 @@ cp -R "${input_dir}/" "${build_dir}" && cd "${build_dir}"
 # Replace the old Catch2 v2 include line with Catch2 v3
 sed -i -e 's/#include <catch2\/catch.hpp>/#include <catch2\/catch_all.hpp>/g' "${test_file_path}"
 
-cmake -DEXERCISM_TEST_SUITE=1 -DEXERCISM_RUN_ALL_TESTS=1 .
-make 2> "${compilation_errors_file_name}"
+cmake_options="-DEXERCISM_TEST_SUITE=1 -DEXERCISM_RUN_ALL_TESTS=1"
+
+# Use ninja and mold for performance when available (not present in browser runner).
+if command -v ninja > /dev/null; then
+    cmake_options="${cmake_options} -G Ninja"
+fi
+if command -v mold > /dev/null; then
+    cmake_options="${cmake_options} -DCMAKE_LINKER_TYPE=MOLD"
+fi
+
+cmake ${cmake_options} .
+
+# Build only the test executable. The default target also runs the tests, so
+# building it ran every test twice: once in the build and once below to write
+# the XML. The browser runner's cmake has no --build, so this calls the build
+# tool directly. Ninja prints the compiler's messages on stdout, so both
+# outputs go to the file.
+if [ -f build.ninja ]; then
+    ninja "${slug}"
+else
+    make -j"$(nproc)" "${slug}"
+fi > "${compilation_errors_file_name}" 2>&1
 
 # In case of compilation errors the executable will not be created
 [ -f "./${slug}" ] && chmod +x "./${slug}" && "./${slug}" -r xml -o "${test_output_file_name}"

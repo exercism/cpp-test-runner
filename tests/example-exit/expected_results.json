@@ -1,0 +1,1 @@
+{"version": 3, "status": "error", "message": "The tests stopped before they finished, so there are no test results. This can happen if the code calls exit() or std::exit()."}

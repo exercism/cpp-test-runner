@@ -11,17 +11,32 @@
 
 # Example:
 # ./bin/run-tests-in-docker.sh
+# ./bin/run-tests-in-docker.sh /path/to/cpp
 
 # Build the Docker image
 docker build --rm -t exercism/test-runner .
 
-# Run the Docker image using the settings mimicking the production environment
-docker run \
-    --rm \
-    --network none \
-    --read-only \
-    --mount type=bind,src="${PWD}/tests",dst=/opt/test-runner/tests \
-    --tmpfs /tmp:exec \
-    --workdir /opt/test-runner \
-    --entrypoint /opt/test-runner/bin/run-tests.sh \
-    exercism/test-runner
+# Run the Docker image using the settings mimicking the production environment.
+if [ -n "${1:-}" ]; then
+    docker run \
+        --rm \
+        --network none \
+        --read-only \
+        --mount type=bind,src="${PWD}/tests",dst=/opt/test-runner/tests \
+        --mount type=bind,src="$(realpath "$1")",dst=/opt/cpp \
+        --tmpfs /tmp:exec \
+        --workdir /opt/test-runner \
+        --entrypoint /bin/sh \
+        exercism/test-runner \
+        -c '/opt/test-runner/bin/run-tests.sh && /opt/test-runner/bin/run-cpp-exercises.sh /opt/cpp'
+else
+    docker run \
+        --rm \
+        --network none \
+        --read-only \
+        --mount type=bind,src="${PWD}/tests",dst=/opt/test-runner/tests \
+        --tmpfs /tmp:exec \
+        --workdir /opt/test-runner \
+        --entrypoint /opt/test-runner/bin/run-tests.sh \
+        exercism/test-runner
+fi

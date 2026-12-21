@@ -16,5 +16,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # 2.3.5
 
+      - name: Checkout C++ exercises
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # 2.3.5
+        with:
+          repository: exercism/cpp
+          path: cpp
+
       - name: Run Tests in Docker
-        run: bin/run-tests-in-docker.sh
+        run: bin/run-tests-in-docker.sh cpp

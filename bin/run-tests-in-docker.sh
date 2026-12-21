@@ -11,11 +11,11 @@
 
 # Example:
 # ./bin/run-tests-in-docker.sh
+# ./bin/run-tests-in-docker.sh /path/to/cpp
 
 # Build the Docker image
 docker build --rm -t exercism/test-runner .
 
-# Run the Docker image using the settings mimicking the production environment
 docker run \
     --rm \
     --network none \
@@ -25,3 +25,7 @@ docker run \
     --workdir /opt/test-runner \
     --entrypoint /opt/test-runner/bin/run-tests.sh \
     exercism/test-runner
+
+if [ -n "${1:-}" ]; then
+    bin/run-cpp-exercises.sh "$1"
+fi

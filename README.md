@@ -22,6 +22,12 @@ If you want to run specific tests:
 
 In both cases you can show more informations, like Docker output, by using the flag `-v` or `--verbose`.
 
+The Docker test suite can also test the runner against all concept and practice exercises in a local checkout of [exercism/cpp](https://github.com/exercism/cpp):
+
+```bash
+./bin/run-tests-in-docker.sh /path/to/cpp
+```
+
 # How it works
 
 On the C++ track we use CMake for building the exercises and [Catch][catch-lib] as its test framework.
